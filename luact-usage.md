@@ -1,4 +1,4 @@
-```
+``` lua
 --
 -- example1.lua
 --
