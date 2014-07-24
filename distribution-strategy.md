@@ -20,9 +20,9 @@
  - app server系モジュールはapp用ノードのクラスタでしか動かないとか。
 
 #### node group:仕組み
-- いくつかの"role"を定義して、アプリ内で使うmoduleと関連づけることができる。
+- いくつかの"role"を定義して、アプリケーション内で使うmoduleと関連づけることができる。
 - roleにはクラウドプロバイダごとにどういうスペックで、どういったソフトウェアがインストールされるか、が定義されている。	
-- roleと関連づいたmoduleはそのroleの定義によって作成されたノード上でしか動かない
+- roleと関連づいたmoduleはそのroleの定義によって作成されたノード上でしか動かない（スケールアップが必要かどうかの判定で利用するCPUコアの数は指定のrole上のCPUに限られる）
 
 #### node group:定義方法
 - luarocksでとってくるdirectoryの直下に以下のようなroles.luaが配置されていることで動作する
@@ -68,6 +68,8 @@
 		provisioner = {
 			tool = "docker",
 			file = "./provision/web/Dockerfile",
+                        -- or
+                        image = "umegaya/luact",
 		},
 	},
 }
@@ -81,6 +83,7 @@
  1. nodetypeというキーがあった場合。対応する値がテーブルで、現在動作しているprovider(aws/gce/linode/...)名に対応する値があり、それが文字列の場合それを作成するノード種類として利用する
  2. 上記以外の場合、propertiesのmemory/core/diskのそれぞれについて、スペックがそれを上回るものを利用可能なノード種類一覧から探す。
  3. 1,2で見つからない場合。strictがtrueならエラーになる。そうでないなら、一番近いものを使う。
- 4. costを取得できるなら取得して、cost_limitを超えるなら失敗する
-- 次にノードの初期化を行なう(provisioning)。luactのインストールを含むように用意されたDockerfile/Vagrantfileはなっている必要がある
- - provisionerのtoolとfileを使って初期化する
+ 4. 新しいノードを追加する場合の全体でのcostを再計算して、cost_limitを超えるなら失敗する
+- 次にノードの初期化を行なう(provisioning)。
+ - provisionerのtoolとfile(もしくはimage)を使って初期化する
+ - dockerfileがあればdockerfileで、もしくはdockerhubのimageが指定されていればそれが利用される。
