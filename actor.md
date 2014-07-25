@@ -42,9 +42,12 @@ typedef union luact_id {
 ### actor messaging protocol
 ```
 -- compact version
-[actor id (4byte)][message type(2byte) or message name(string)][msgid(2byte)][arg1]...[argN]
+[actor id (4byte)][message type(2byte:cdata only) or message name(string)][msgid(2byte)][arg1]...[argN]
 -- fat version
-[actor id (6byte)][message type(2byte) or message name(string)][msgid(4byte)][arg1]...[argN]
+[actor id (6byte)][message type(2byte:cdata only) or message name(string)][msgid(4byte)][arg1]...[argN]
 ```
 
-
+### exchange actor method table (only for cdata actor)
+- because cdata's metatable cannot be changed, exchange method table and communicate with number, is far more efficient than sending actual method name
+- other actor, also good idea to apply same system instead of restrict changing metatable
+- but need to distinguish which type of actor
