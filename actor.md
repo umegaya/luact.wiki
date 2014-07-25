@@ -42,9 +42,9 @@ typedef union luact_id {
 ### actor messaging protocol
 ```
 -- compact version
-[actor id (4byte)][message type(2byte:cdata only) or message name(string)][msgid(2byte)][arg1]...[argN]
+[actor id (4byte)][message type(15bit+flag1bit) or message name(string)][msgid(2byte)][arg1]...[argN]
 -- fat version
-[actor id (6byte)][message type(2byte:cdata only) or message name(string)][msgid(4byte)][arg1]...[argN]
+[actor id (6byte)][message type(15bit+flag1bit) or message name(string)][msgid(4byte)][arg1]...[argN]
 ```
 
 ### exchange actor method table (only for cdata actor)
