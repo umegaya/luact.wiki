@@ -23,8 +23,8 @@
 typedef union luact_id {
   struct luact_id_data {
     unsigned int addr:32;
-    unsigned int serial:20;
-    unsigned int thread_id:12;
+    unsigned int serial:20; //upto 1M actor
+    unsigned int thread_id:12; //upto 4k core
   };
   char p[0];
 } luact_id_t;
@@ -32,7 +32,7 @@ typedef union luact_id {
 typedef union luact_id {
   struct luact_id_data {
     unsigned int addr:32;
-    unsigned int serial:30; //upto 1B actor
+    unsigned int serial:28; //upto 250M actor
     unsigned int thread_id:20; //upto 1M core
   };
   char p[0];
