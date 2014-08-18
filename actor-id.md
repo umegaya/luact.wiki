@@ -40,3 +40,21 @@
  - because timestamp never overwrapped between old and new node which has same ip, its still unique.
 - lock-free and generate independently (at luact worker thread level)
  - no global shared resource for creating id, (thread_id is decided at first time thread launch) its no locking for creation.
+
+### global id
+- id which allows to access actors in some luact cluster *from* outside of cluster.
+
+#### format
+```
+schema://name_of_actor@hostname.of.luact.cluster.com:portnum
+```
+
+#### access control
+- basically all actor can access through all listener of node.
+- buf if actor is given *global* name like above, access to the actor limited to the message through listener on *portnum*.
+
+#### how it distinguished from normal (local) actor id?
+- hmm, difficult problem.
+- string or binary (if we use latest msgpack format)
+
+#### 
