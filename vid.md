@@ -75,14 +75,16 @@ Orleansは外部からアクセスされるactorについて、クライアン�
 
 ### implemenation schedule
 - in pulpo
-1. paxos (for static nodes)
-2. udp
-3. gossip
-4. paxos + gossip (running paxos with changing membership)
+
+ 1. paxos (for static nodes)
+ 2. udp
+ 3. gossip
+ 4. paxos + gossip (running paxos with changing membership)
 
 - in luact
-5. store, range
-6. read, write-update
-7. generic scaleup/degrade system for each module
-8. automatic scaleup and split
+
+ 5. store, range
+ 6. read, write-update
+ 7. generic scaleup/degrade system for each module
+ 8. automatic scaleup and split
 
