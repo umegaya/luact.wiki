@@ -70,5 +70,19 @@ Orleansは外部からアクセスされるactorについて、クライアン�
  - rangeの数が均等になるように選べればいいようにしたい(あとはlatencyで）
  - splitの条件を調節することでrange単位の負荷を均等にできればそれでいいはず
 - 選択のための情報の通知
- - gossipで
+ - gossip
+
+
+### implemenation schedule
+- in pulpo
+1. paxos (for static nodes)
+2. udp
+3. gossip
+4. paxos + gossip (running paxos with changing membership)
+
+- in luact
+5. store, range
+6. read, write-update
+7. generic scaleup/degrade system for each module
+8. automatic scaleup and split
 
