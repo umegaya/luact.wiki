@@ -48,3 +48,27 @@ Orleansは外部からアクセスされるactorについて、クライアン�
  - リーダーがfailover時のmetadataのコピーとjoin new nodeの時のdht更新をkickするほうがよい。
 => つまりscalableでlow latencyな分散kvsが必要
 
+### implementation details
+- cockroach dbのようなkeyのrange単位でデータの集合を保持するアーキテクチャー
+- node => store => range
+- range自身が（ノード数によって）複数個のコピーを保持する。またreplicaとなるノードも決める。
+ - replicationはpaxosで書き込み操作をログとしてブロードキャストすることで行われる。replicate数はconfigurable
+  - トータルの書き込み結果は単一のkvとして保持される。
+  - 時々logのcompactionを行いメモリの削減を行う。
+ - paxosによるconsensusにjoinするnodeがreplicaになる。range単位なので数が多くならないのがミソ
+ - paxosで一個一個のwriteを行うとどのくらい遅いのか。遅い場合multi-paxosなどで解決できる問題かは不明。multi-paxosよく知らね。
+- nodeの追加/削除はgossip protocolでpropagateされる。
+- rangeの配置をどのように決めるか
+ - start_range+end_rangeの文字列表現から、consistent-hashで決める
+  - pros: keyからどのノードにアクセスしに行くか、通信なしに決定する。replicaとなるノードも自動的に決まる。
+  - cons: nodeの追加ごとにrangeのrebalancingが走らなくてはならない。また、splitが発生した場合、consistent-hashの仕組みを考えると、rebalancingによっていままでrangeが存在していたnodeには一つもreplicaが存在しなくなることが多いと考えられ、コピーが大量に発生すると考えられる。
+ - (replica数が足りない or range split)以外では基本的にreplicaを変えない。
+  - pros: splitが少なくて済む。通常運転ではsplitされるまで追加されたノードが使われない（良い点）
+  - cons: keyからどのノードにアクセスするか、のために通信が必要？（グローバルなnode-rangeのlookupをpaxosで管理すればいいのかもしれない。しかし、それはそれで重そう）通常運転ではsplitされるまで追加されたノードが使われない（悪い点）, コピー先をどうやって選ぶか。
+- 個人的にはconsistent hashingしない方向で考えたい。
+- コピー先をどう選ぶか
+ - rangeの数が均等になるように選べればいいようにしたい(あとはlatencyで）
+ - splitの条件を調節することでrange単位の負荷を均等にできればそれでいいはず
+- 選択のための情報の通知
+ - gossipで
+
