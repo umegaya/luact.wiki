@@ -1,27 +1,36 @@
-## bootstrap as cluster node overview
-### join gossip cluster
-1. if this node is origin node (first node for this cluster)
- 1. set node list to only itself, proceed to 2
-2. non-origin node, wait for receiving response from at least one another gossip node
- 1. send multicast to specified port for gossip and wait for response
- 2. if timeout, shutdown
- 3. if received, set node list to received list, proceed to 2
+how to start dht cluster
+==========================
 
-### after receiving node information from other gossip node(s), start main loop
-1. this node will keep on receiving cluster membership (or arbiter information) change
+## overview
+- dhtがなければgossip/raftは動かないようにする
+- 逆にdhtを使わない場合はclusterとしてbootstrapしない
+- dht.initialize中にgossipをbootしたり、raft groupを作ったりする
+- 以下の４パターン
+ - primary nodeのprimary thread
+ - primary nodeのnormal thread
+ - normal nodeのprimary thread
+ - normal nodeのnormal thread
 
-### arbiter object will be set up when:
-1. this node is origin node. it create first arbiter for DHT module and join itself as replica set. 
-2. another node required this node as a part of its replica set of DHT (another node message this node to create arbiter object)
-3. like 1., when this node need consensus system. (but most case using DHT(and cas) is enough)
- 1. this node create *own* arbiter and join itself and other nodes (will be taken from node list which provided by gossip) as replica set.
+## details of each case
+#### primary node/primary thread
+- dht用のgossip groupにjoinする。
+- root(meta1) rangeおよび、meta2, vidの最初のrangeを作成する必要がある
+- rangeの作成の一環として自分のスレッドでraft objectを作成する(meta1/meta2/vid)
+- root_rangeのreplicaはprimary node/primary threadが変更する。gossip経由で新しいノードの追加が通知された時にreplica数が足りなければ追加する
+ - 実環境で動作させる場合にはmachine_idが異なるノードを選ばなければいけない。テストでは同じノード上の別スレッドでもいい
 
-### Q&A
-1. if existing cluster has module X, which required DHT for keeping consistency of nodes which load module X, and newly booted node try to start module X, what is happen? 
- 1. module X initialization in newly booted node, will be pending before initializing gossip membership of cluster. (inside of require 'DHT module', it will blocked until gossip cluster initialization done.)
- 2. after membership of cluster is initialized, you have a root replica nodes for DHT, then you can know replica nodes which take care of target keys of DHT.
- 3. then X will initialized.
+#### primary node/normal thread
+- dht用のgossip groupにjoinする。
+ - この際、primary threadと順番が前後する可能性があるが、primary threadのgossipのinitializeを待つ必要があるだろう。
+- joinすると、root_rangeの情報が得られるので、保持する。
+ - 一応このスレッドはこれで動き出す
+ - dhtへの操作が有効になるためには、その後root_rangeのreplicaの数が、primary node/primary threadによって変更されて、NUM_REPLICAを超えるまで待つ必要があるだろう。
 
-### requirement for arbiter & gossip
-1. arbiter: it can be boot with only 1 node
-2. gossip: it must contains root node of DHT
+#### normal node/primary thread, normal node/normal thread
+- primary node/normal threadと同じでもいい気がする
+ - すでにprimery node/primary threadが立ち上がっているので、initializationは待たなくてもいいと思う
+
+## more efficient bootstrap sequence
+- primary node/normal threadはprimary threadのroot rangeを参照できるのでgossipを待たなくてもいい？
+ - ダメだろ。gossipはアクティブになってないとmembership changeが検出できない
+ - 結局gossipを待ったほうがいい
