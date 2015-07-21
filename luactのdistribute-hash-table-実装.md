@@ -153,13 +153,13 @@ LDHTでは先に説明したHLCを操作のタイムスタンプとして利用�
  1. txnの中で、実際にトランザクションを開始しうるコマンド(データベースにversioned valueを書き込むコマンド)が成功した場合に、heartbeat_txnコマンドを使ってシステムデータ(TXNパーティション)にそのレコードをpendingステートとして書き込みます。同時に、トランザクション内で様々な操作を実行した結果発生した書き込みはそれぞれのkeyに対して、versioned valueとして書き込まれていきます。同時にtxnを開始した側はこのtxnが書き込みを行ったkeyのリストを更新していきます。end_txn後のresolve_versionを必要なkeyにたいして呼び出すためです。
  2. heartbeat_txnコマンドはその名前の通り、定期的に実行され、システムデータに書き込まれたtxnデータを更新します。そして、まだそのtxnが実行中か、また実行中の場合、そのtxnとconflictしたtxn'がどのようにconflictを解決するかを判断するのに利用されます。
  3. 書き込みの場合、自身のtimestampと書き込もうとするkeyに対して読み出し操作を行った他のtxnか、non-txnな読み出しのtimestampのうちもっとも大きいものにtimestampを更新します。
- 4. 書き込みないし、読み出しの時にすでに存在しているtxnとconflictが起きた場合には、resolve_txnコマンドでそのconflictしたtxnの最新の状態を取得した上で、そのtxnをabortする(write/write conflict)か、timestampを更新して読み出し操作よりも未来のタイムスタンプにするか(read/write conflict)で、conflictを解消します。conflictを解消できない場合、conflictを解消しようとしたtxnがabortやpush_failエラーによってrestartします。conflictの原因とどのように解消されるかについて、詳細は[resolve txn conflict]()を参照してください。
+ 4. 書き込みないし、読み出しの時にすでに存在しているtxnとconflictが起きた場合には、resolve_txnコマンドでそのconflictしたtxnの最新の状態を取得した上で、そのtxnをabortする(write/write conflict)か、timestampを更新して読み出し操作よりも未来のタイムスタンプにするか(read/write conflict)で、conflictを解消します。conflictを解消できない場合、conflictを解消しようとしたtxnがabortやpush_failエラーによってrestartします。conflictの原因とどのように解消されるかについて、詳細は[resolve txn conflict](https://github.com/umegaya/luact/wiki/luact%E3%81%AEdistribute-hash-table-%E5%AE%9F%E8%A3%85#resolve-txn-conflict)を参照してください。
  5. トランザクションが完了すると、明示的に、あるいは暗黙のうちにend_txnコマンドによってシステムデータに書き込まれているtxnデータの状態がcommit/abortステートに更新されます。タイムスタンプはトランザクション実行中に書き込んだkeyに対して読み出しを行った操作のタイムスタンプのうちもっとも大きいものに更新されています。end_txnコマンドが完了すると、クライアント側に処理が戻ります。（非同期的に最後のresolve_versionがおこなわれます）SSIの場合、txnが始まった時刻と実際のcommit時に使われるタイムスタンプを比べて、変わっている場合にはcommitが許可されません（txnがrestartします）。一方SIの場合は変化があってもそのままcommitされます。
  6. 実行中にクラッシュなどでそのままになったtxnはheartbeat_txnが停止するため、最終的には他のtxnがそのkeyを操作する際にresolve_txnなどで破棄されることになります。
 
 #### resolve txn conflict
 - 現在あるtxnによってcommitされようとしているversioned value (MVCCのmetadataのtxnのtimestampを持ったversioned value)をこのsectionではintentと呼びます。
-- restart時に再設定されるpriorityをrestart(priority: new priority)のように記述しています。timestampも再設定されるのですが、その選び方については[new timestamp on restart]()を参照してください。
+- restart時に再設定されるpriorityをrestart(priority: new priority)のように記述しています。timestampも再設定されるのですが、その選び方については[new timestamp on restart](https://github.com/umegaya/luact/wiki/luact%E3%81%AEdistribute-hash-table-%E5%AE%9F%E8%A3%85#new-timestamp-on-restart)を参照してください。
 
 1. readerが読もうとしたkeyに自身のtimestampより充分大きなtimestampをもったintentが設定されていた
  - これはconflictではなく、readerは自身のtimestampに最も近い過去のversioned valueを読み出すことになります（あまりに古い値はgcによって削除されているため読めないかもしれない）
@@ -180,7 +180,7 @@ LDHTでは先に説明したHLCを操作のタイムスタンプとして利用�
  - writerのtimestampは読み出されたtimestampより大きなものに設定されます。これは最終的にはwriterがSSIのケースでtxnをrestartさせます。
 
 #### new timestamp on restart
-- 以下の番号は、[resolve txn conflict]()のcase番号と対応しています。
+- 以下の番号は、[resolve txn conflict](https://github.com/umegaya/luact/wiki/luact%E3%81%AEdistribute-hash-table-%E5%AE%9F%E8%A3%85#resolve-txn-conflict)のcase番号と対応しています。
 - 2 : intentの(conflictした)timestampとreaderのtxnのmax_timestampのうち、小さい方の値を利用します。もしconflictしたtimestampが小さい場合、それより大きい最小のtimestampを新しいtimestampとします。もしmax_timestampの方が小さければ、その値をそのまま新しいtimestampとして利用します。
 - 3, 4 : conflictしていたtxnのtimestampが現在のreader/writerのtimestampより大きければ、それより大きい最小のtimestampを新しいtimestampとして利用します。
 - 5 : commitされたintentのtxnのtimestampが現在のwriterのtimestampより大きければ、それより大きい最小のtimestampをresolve txn conflictの
@@ -269,5 +269,4 @@ LDHTでは先に説明したHLCを操作のタイムスタンプとして利用�
 - あるノードが受け持っているrangeの数が多すぎる場合に、LDHTはそのノードのいくつかのrangeを他のノードに移動させることで負荷を均等にします。
 - おそらく、転送先ノードをreplica_setに追加 => 完了したら転送元ノードをreplica_setから削除という形になるはず。
 - cockroachがうまくいってないのは転送元ノードがそれをcoordinateしないからのような気がする。
-
 
